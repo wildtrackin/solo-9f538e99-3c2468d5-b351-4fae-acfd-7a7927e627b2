@@ -1,0 +1,26 @@
+# docker compose (v2) and docker-compose (v1) both accept this file.
+version: "3.8"
+
+services:
+  ow-console:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ow-search-console:latest
+    container_name: ow-search-console
+    ports:
+      - "8080:8080"
+    environment:
+      OW_HOST: "0.0.0.0"
+      OW_PORT: "8080"
+      OW_RUN_DIR: "/app/build/web_runs"
+    volumes:
+      # Persist simulation run dirs, VCD downloads and synthesis outputs.
+      - ./build:/app/build
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=5)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 25s

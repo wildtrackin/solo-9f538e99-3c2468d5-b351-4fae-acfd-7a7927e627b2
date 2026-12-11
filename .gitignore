@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Web/verification run artifacts (evidence under build/verification is kept)
+build/web_runs/
+build/synth/synth_run.ys
+*.vcd
+!build/verification/three_perf.vcd
+
+# Editor / OS
+.DS_Store
+*.swp

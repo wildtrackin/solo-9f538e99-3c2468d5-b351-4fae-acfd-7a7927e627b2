@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>冷库网关 · 1-Wire 搜索主机联调台</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">1W</div>
+    <div>
+      <h1>冷库温度总线 · 1-Wire Search ROM 主机联调台</h1>
+      <p class="subtitle">ow_search_master — 单时钟 / 同步复位 · 标准速度时序（1 拍 = 1 µs）· valid/ready 有序交出 · CRC8 坏号标记 · 双 1 停搜</p>
+    </div>
+  </div>
+  <div id="health" class="health" title="仿真/综合工具链状态">工具链检测中…</div>
+</header>
+
+<main class="layout">
+  <!-- ===================== 配置 ===================== -->
+  <section class="card config-card">
+    <h2><span class="step">1</span>仿真配置</h2>
+
+    <label class="field">
+      <span>演示场景（载入后可任意修改）</span>
+      <div class="row">
+        <select id="presetSelect" class="grow"></select>
+        <button id="loadPresetBtn" type="button" class="btn">载入</button>
+      </div>
+    </label>
+
+    <label class="field">
+      <span>在线探头数量（0～4，对应总线上 0～4 只 1-Wire 探头）</span>
+      <select id="numDev">
+        <option value="0">0 只（空总线）</option>
+        <option value="1">1 只</option>
+        <option value="2">2 只</option>
+        <option value="3" selected>3 只</option>
+        <option value="4">4 只</option>
+      </select>
+    </label>
+
+    <div class="field">
+      <span>探头 64 位 ROM 号（常规字节序，家族码在前，末字节为 CRC8）</span>
+      <div id="probeRows" class="probe-rows"></div>
+      <p class="hint">顺序即配置顺序；搜索结果按“自最低位起逐位比较、0 分支优先”的树遍历次序报告，与填写顺序无关。</p>
+    </div>
+
+    <label class="field">
+      <span>上位机取号延迟（每只 ID 握手前等待的拍数，用于反压测试）</span>
+      <input id="fetchDelay" type="number" min="0" max="10000000" step="10" value="0">
+      <p class="hint">延迟 &gt; 0 时 DUT 会停在 valid/ready 等待态保持 ID，不丢号、不乱序。</p>
+    </label>
+
+    <fieldset class="fault-box" id="faultBox">
+      <legend><label class="check"><input type="checkbox" id="faultEnable"> 注入探头掉线故障</label></legend>
+      <div class="grid-3">
+        <label class="field inline">
+          <span>掉线探头</span>
+          <select id="faultDev"></select>
+        </label>
+        <label class="field inline">
+          <span>从第几日（轮）</span>
+          <input id="faultRound" type="number" min="1" max="16" value="3">
+        </label>
+        <label class="field inline">
+          <span>从第几位（1～64）</span>
+          <input id="faultBit" type="number" min="1" max="64" value="3">
+        </label>
+      </div>
+      <p class="hint">“轮”为一次复位 + Search ROM 搜索遍；“位”为该轮 64 个搜索位中的位置（位 1 = ROM 最低位）。某探针对应轮/位起不再驱动总线；若某一位正反两次读均为 1，RTL 报告该位位置并停搜。</p>
+    </fieldset>
+
+    <label class="check option-line">
+      <input type="checkbox" id="wantVcd"> 生成 VCD 波形（仿真后可下载）
+    </label>
+
+    <div class="actions">
+      <button id="runBtn" class="btn primary big" type="button">▶ 运行实际 RTL 仿真</button>
+      <span id="runState" class="run-state"></span>
+    </div>
+    <div id="runError" class="error-box hidden"></div>
+  </section>
+
+  <!-- ===================== 结果 ===================== -->
+  <div class="right-col">
+    <section class="card result-card hidden" id="resultCard">
+      <h2><span class="step">2</span>RTL 仿真结果</h2>
+      <div class="badges" id="summaryBadges">
+        <div class="badge badge-status" id="rStatus">—</div>
+        <div class="badge"><span class="b-label">报告 ID</span><span class="b-value" id="rFound">—</span></div>
+        <div class="badge"><span class="b-label">故障位置</span><span class="b-value" id="rFault">—</span></div>
+        <div class="badge"><span class="b-label">总拍数</span><span class="b-value" id="rTicks">—</span></div>
+        <div class="badge" id="rBudgetBadge"><span class="b-label">47000 拍预算</span><span class="b-value" id="rBudget">—</span></div>
+      </div>
+      <div id="faultEcho" class="fault-echo hidden"></div>
+
+      <div class="table-wrap">
+        <table class="id-table">
+          <thead>
+            <tr><th>#</th><th>所报 64 位 ROM ID（按搜索次序）</th><th>RTL 计算 CRC8</th><th>末字节校验</th><th>操作</th></tr>
+          </thead>
+          <tbody id="idTableBody"></tbody>
+        </table>
+      </div>
+      <p class="hint" id="orderHint"></p>
+
+      <div class="result-links">
+        <a id="vcdLink" class="btn small hidden" href="#" download="ow_sim.vcd">⬇ 下载 VCD 波形</a>
+      </div>
+
+      <details class="log-details" open>
+        <summary>RTL 仿真原始日志（Icarus Verilog / vvp）</summary>
+        <pre id="simLog" class="log"></pre>
+      </details>
+    </section>
+
+    <!-- ===================== 综合 ===================== -->
+    <section class="card synth-card">
+      <h2><span class="step">3</span>综合结果（Yosys · ow_search_master）
+        <button id="synthRefresh" class="btn small" type="button">重新综合</button>
+      </h2>
+      <div id="synthLoading" class="muted">正在运行 Yosys 综合…</div>
+      <div id="synthBody" class="hidden">
+        <div class="badges">
+          <div class="badge" id="synthFFBadge">
+            <span class="b-label">触发器 FF</span>
+            <span class="b-value" id="synthFF">—</span>
+          </div>
+          <div class="badge" id="synthLatchBadge">
+            <span class="b-label">锁存器</span>
+            <span class="b-value" id="synthLatch">—</span>
+          </div>
+          <div class="badge"><span class="b-label">单元总数</span><span class="b-value" id="synthCells">—</span></div>
+          <div class="badge" id="synthOkBadge"><span class="b-label">约束</span><span class="b-value" id="synthOk">—</span></div>
+        </div>
+        <div class="ff-bar"><div id="ffBarFill"></div></div>
+        <div class="table-wrap">
+          <table class="cell-table">
+            <thead><tr><th>综合单元类型</th><th>数量</th></tr></thead>
+            <tbody id="cellTableBody"></tbody>
+          </table>
+        </div>
+        <details class="log-details">
+          <summary>Yosys stat 输出</summary>
+          <pre id="synthStat" class="log"></pre>
+        </details>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="footer">
+  <span>交付物：rtl/ow_search_master.v · sim/ow_tb.v（含探头总线模型）· scripts/ow_golden.py（参考模型）· scripts/verify.py（矩阵验证）· web/（本联调台）· Dockerfile / docker-compose.yml</span>
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

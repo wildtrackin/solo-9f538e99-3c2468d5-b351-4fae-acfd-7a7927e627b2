@@ -1,0 +1,6 @@
+# The web console and verification scripts use only the Python 3 standard
+# library (http.server, json, subprocess, ...).  No pip packages are required.
+#
+# External toolchain (installed by the Docker image or on the host):
+#   - Icarus Verilog >= 11  (iverilog, vvp)  -- RTL simulation
+#   - Yosys >= 0.30                            -- synthesis / FF-latch stats

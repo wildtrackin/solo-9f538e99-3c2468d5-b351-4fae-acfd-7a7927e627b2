@@ -1,0 +1,10 @@
+{
+  "ids": [
+    "28102030405060D6",
+    "28AABBCCDDEE0039",
+    "280102030405069E"
+  ],
+  "fault": null,
+  "fetch_delay": 0,
+  "_comment": "3 good probes; expected search order is exactly the listed order above (0-first bit-serial tree walk). RTL sim reports 39335 ticks (<=47000)."
+}

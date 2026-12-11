@@ -1,0 +1,10 @@
+{
+  "ids": [
+    "280000000000001E",
+    "2900000000000023",
+    "2B00000000000059"
+  ],
+  "fault": { "dev": 2, "round": 3, "bit": 3 },
+  "fetch_delay": 0,
+  "_comment": "Fault-tree demo: 0-first walk reports probe0 (round1) and probe1 (round2); round3 selects probe2 at bit 2, then the injected drop at round 3 bit 3 empties the matched set -> RTL status=fault fault_bit=3. Already handed-out IDs are kept."
+}

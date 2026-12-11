@@ -1,0 +1,10 @@
+.git
+.gitignore
+**__pycache__/
+**/*.pyc
+build/web_runs/
+build/verification/logs/
+*.vcd
+/tmp/
+*.log
+.DS_Store
